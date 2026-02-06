@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>拉霸抽獎</title>
+  <style>
+    :root { --bg:#07080b; --panel:#0f1218; --gold:#f5d06a; --gold2:#caa74b; --text:#e9edf5; --muted:#9aa3b2; }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0; font-family: -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",Segoe UI,Roboto,Arial,sans-serif;
+      background: radial-gradient(1200px 700px at 50% 25%, #141a24 0%, var(--bg) 55%, #000 100%);
+      color:var(--text);
+    }
+    .wrap{
+      display:grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap:24px;
+      padding:24px;
+      min-height:100vh;
+    }
+    .stage{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:20px;
+      padding:22px;
+      box-shadow: 0 20px 70px rgba(0,0,0,.55);
+      position:relative;
+      overflow:hidden;
+    }
+    .marquee{
+      position:absolute; inset:0;
+      background:
+        radial-gradient(circle at 10% 20%, rgba(245,208,106,.18), transparent 35%),
+        radial-gradient(circle at 90% 30%, rgba(245,208,106,.12), transparent 40%),
+        radial-gradient(circle at 50% 110%, rgba(245,208,106,.10), transparent 45%);
+      pointer-events:none;
+      filter: blur(.2px);
+    }
+    .title{
+      display:flex; align-items:baseline; justify-content:space-between; gap:12px;
+      margin-bottom:14px;
+    }
+    .title h1{
+      margin:0; font-size:22px; letter-spacing:.06em; font-weight:800;
+      color:var(--gold);
+      text-shadow: 0 2px 18px rgba(245,208,106,.25);
+    }
+    .title .hint{ color:var(--muted); font-size:13px; }
+    .machine{
+      display:grid; grid-template-columns: 1fr 1fr 1fr;
+      gap:14px;
+      padding:18px;
+      border-radius:18px;
+      background: rgba(0,0,0,.45);
+      border:1px solid rgba(245,208,106,.22);
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.35);
+      position:relative;
+    }
+    .reel{
+      height:200px;
+      border-radius:14px;
+      background: linear-gradient(180deg, #0b0e13 0%, #121827 100%);
+      border:1px solid rgba(255,255,255,.10);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      position:relative;
+      overflow:hidden;
+    }
+    .reel::before{
+      content:"";
+      position:absolute; inset:0;
+      background: linear-gradient(180deg, rgba(245,208,106,.18), transparent 30%, transparent 70%, rgba(245,208,106,.12));
+      pointer-events:none;
+      mix-blend-mode: screen;
+    }
+    .name{
+      font-size:54px;
+      font-weight:900;
+      letter-spacing:.08em;
+      color: var(--gold);
+      text-shadow: 0 10px 30px rgba(0,0,0,.65), 0 0 22px rgba(245,208,106,.20);
+      transform: translateY(0);
+      transition: transform .12s linear, filter .12s linear;
+      padding:0 10px;
+      text-align:center;
+      line-height:1.05;
+      filter: blur(0px);
+      user-select:none;
+      white-space:nowrap;
+    }
+    .controls{
+      display:flex; gap:12px; align-items:center; margin-top:14px; flex-wrap:wrap;
+    }
+    button{
+      appearance:none;
+      border:0;
+      padding:14px 18px;
+      border-radius:14px;
+      font-size:16px;
+      font-weight:800;
+      cursor:pointer;
+      color:#1b1406;
+      background: linear-gradient(180deg, #ffd978 0%, #d9b14d 100%);
+      box-shadow: 0 12px 30px rgba(245,208,106,.18), inset 0 -2px 0 rgba(0,0,0,.25);
+    }
+    button:active{ transform: translateY(1px); }
+    .subbtn{
+      background: rgba(255,255,255,.08);
+      color: var(--text);
+      border:1px solid rgba(255,255,255,.14);
+      box-shadow:none;
+      font-weight:700;
+    }
+    .status{
+      margin-left:auto;
+      padding:10px 12px;
+      border-radius:12px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.10);
+      font-weight:800;
+      letter-spacing:.06em;
+      display:flex; gap:10px; align-items:center;
+    }
+    .badge{
+      padding:6px 10px; border-radius:999px;
+      background: rgba(245,208,106,.14);
+      border:1px solid rgba(245,208,106,.30);
+      color: var(--gold);
+      font-size:12px;
+      font-weight:900;
+    }
+    .win{
+      animation: pop 650ms ease-in-out 1;
+      box-shadow: 0 0 0 2px rgba(245,208,106,.35), 0 30px 80px rgba(245,208,106,.18);
+    }
+    @keyframes pop{
+      0%{ transform: scale(1); }
+      35%{ transform: scale(1.02); }
+      100%{ transform: scale(1); }
+    }
+
+    /* Sidebar */
+    .side{
+      background: rgba(255,255,255,.04);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:20px;
+      padding:18px;
+      box-shadow: 0 20px 70px rgba(0,0,0,.35);
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+    .side h2{
+      margin:0; font-size:16px; letter-spacing:.04em;
+      color:#dbe2ee;
+    }
+    .row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    input, textarea{
+      width:100%;
+      background: rgba(0,0,0,.35);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:12px;
+      padding:10px 12px;
+      color:var(--text);
+      font-size:14px;
+      outline:none;
+    }
+    textarea{ min-height:160px; resize:vertical; }
+    .meta{ color:var(--muted); font-size:12px; line-height:1.5; }
+    .list{
+      flex:1;
+      overflow:auto;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,.08);
+      background: rgba(0,0,0,.25);
+      padding:10px;
+    }
+    .pill{
+      display:inline-block;
+      padding:8px 10px;
+      margin:6px 6px 0 0;
+      border-radius:999px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.10);
+      font-weight:700;
+      font-size:13px;
+      color:#e8edf7;
+      white-space:nowrap;
+    }
+    .pill.dim{ opacity:.35; }
+    .foot{
+      color:var(--muted);
+      font-size:12px;
+    }
+    .kbd{
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size:12px;
+      padding:2px 6px;
+      border-radius:8px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color:#dfe6f3;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="stage">
+      <div class="marquee"></div>
+      <div class="title">
+        <h1>拉霸抽獎機</h1>
+        <div class="hint">按 <span class="kbd">空白鍵</span> 也能重抽</div>
+      </div>
+
+      <div id="machine" class="machine">
+        <div class="reel"><div id="n1" class="name">—</div></div>
+        <div class="reel"><div id="n2" class="name">—</div></div>
+        <div class="reel"><div id="n3" class="name">—</div></div>
+      </div>
+
+      <div class="controls">
+        <button id="spinBtn">🎰 重抽</button>
+        <button id="quickBtn" class="subbtn">⚡ 超快模式</button>
+        <button id="normalBtn" class="subbtn">⏱ 正常模式</button>
+
+        <div class="status">
+          <span class="badge" id="poolCount">名單：0</span>
+          <span id="resultText">準備好了就按重抽</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="side">
+      <h2>名單（大家會在這裡確認自己有沒有被放進去）</h2>
+
+      <div class="row">
+        <input id="search" placeholder="搜尋名字（例如：翊家）" />
+      </div>
+
+      <textarea id="namesBox" spellcheck="false">翊家
+婉瑜
+鵬博
+柏閎
+昱嘉
+恩綺</textarea>
+
+      <div class="row">
+        <button id="applyBtn" class="subbtn">✅ 套用名單</button>
+        <button id="shuffleBtn" class="subbtn">🔀 打亂顯示順序</button>
+      </div>
+
+      <div class="meta">
+        玩法：三格都會從名單抽出名字，只有「三個一樣」才算中獎。<br/>
+        你可以把名單改成部門/組別/資格名單，現場大家會很有感。
+      </div>
+
+      <div id="list" class="list"></div>
+      <div class="foot">投影建議：瀏覽器全螢幕（Chrome：<span class="kbd">Ctrl</span>+<span class="kbd">⌘</span>+<span class="kbd">F</span>，或按 F11）。</div>
+    </div>
+  </div>
+
+<script>
+  // ====== 名單處理 ======
+  let pool = [];
+  let speed = "normal"; // normal | quick
+
+  const $ = (id) => document.getElementById(id);
+  const n1 = $("n1"), n2 = $("n2"), n3 = $("n3");
+  const machine = $("machine");
+  const resultText = $("resultText");
+  const poolCount = $("poolCount");
+  const listEl = $("list");
+
+  function parseNames(text){
+    return text
+      .split(/\r?\n/)
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+
+  function renderList(filter=""){
+    listEl.innerHTML = "";
+    const q = filter.trim();
+    pool.forEach(name => {
+      const pill = document.createElement("span");
+      pill.className = "pill" + (q && !name.includes(q) ? " dim" : "");
+      pill.textContent = name;
+      listEl.appendChild(pill);
+    });
+  }
+
+  function setPoolFromBox(){
+    pool = parseNames($("namesBox").value);
+    poolCount.textContent = `名單：${pool.length}`;
+    renderList($("search").value);
+  }
+
+  // ====== 拉霸動畫 ======
+  let spinning = false;
+
+  function randPick(){
+    if(pool.length === 0) return "—";
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function setName(el, name, blur=false, jiggle=false){
+    el.textContent = name;
+    el.style.filter = blur ? "blur(1.8px)" : "blur(0px)";
+    el.style.transform = jiggle ? `translateY(${Math.floor(Math.random()*8)-4}px)` : "translateY(0)";
+  }
+
+  function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+  async function spin(){
+    if(spinning) return;
+    if(pool.length < 1){
+      resultText.textContent = "先套用名單（至少 1 個名字）";
+      return;
+    }
+
+    spinning = true;
+    machine.classList.remove("win");
+    resultText.textContent = "轉動中…";
+
+    const tick = speed === "quick" ? 45 : 80;      // 轉動速度
+    const t1 = speed === "quick" ? 450 : 900;      // 第一格停
+    const t2 = speed === "quick" ? 650 : 1200;     // 第二格停
+    const t3 = speed === "quick" ? 850 : 1600;     // 第三格停
+
+    const start = performance.now();
+    let stop1=false, stop2=false, stop3=false;
+
+    while(true){
+      const now = performance.now();
+      const e = now - start;
+
+      if(!stop1) setName(n1, randPick(), true, true);
+      if(!stop2) setName(n2, randPick(), true, true);
+      if(!stop3) setName(n3, randPick(), true, true);
+
+      if(e >= t1 && !stop1){
+        stop1 = true;
+        setName(n1, randPick(), false, false);
+      }
+      if(e >= t2 && !stop2){
+        stop2 = true;
+        setName(n2, randPick(), false, false);
+      }
+      if(e >= t3 && !stop3){
+        stop3 = true;
+        setName(n3, randPick(), false, false);
+      }
+
+      if(stop1 && stop2 && stop3) break;
+      await sleep(tick);
+    }
+
+    const a = n1.textContent, b = n2.textContent, c = n3.textContent;
+    if(a === b && b === c && a !== "—"){
+      resultText.textContent = `🎉 中獎！${a} ×3`;
+      machine.classList.add("win");
+    }else{
+      resultText.textContent = "沒中～再按一次就重抽";
+    }
+
+    spinning = false;
+  }
+
+  // ====== 事件綁定 ======
+  $("spinBtn").addEventListener("click", spin);
+  document.addEventListener("keydown", (e) => {
+    if(e.code === "Space"){
+      e.preventDefault();
+      spin();
+    }
+  });
+
+  $("quickBtn").addEventListener("click", ()=>{
+    speed = "quick";
+    resultText.textContent = "已切換：超快模式";
+  });
+  $("normalBtn").addEventListener("click", ()=>{
+    speed = "normal";
+    resultText.textContent = "已切換：正常模式";
+  });
+
+  $("applyBtn").addEventListener("click", ()=>{
+    setPoolFromBox();
+    resultText.textContent = "名單已套用 ✅ 可以開始重抽";
+  });
+
+  $("shuffleBtn").addEventListener("click", ()=>{
+    // 只打亂右邊顯示順序，不影響抽獎公平（你也可改成影響抽獎）
+    pool = pool.slice().sort(()=>Math.random()-0.5);
+    renderList($("search").value);
+    resultText.textContent = "名單顯示已打亂";
+  });
+
+  $("search").addEventListener("input", (e)=>{
+    renderList(e.target.value);
+  });
+
+  // init
+  setPoolFromBox();
+  // 先給一個初始畫面
+  setName(n1, randPick()); setName(n2, randPick()); setName(n3, randPick());
+</script>
+</body>
+</html>
